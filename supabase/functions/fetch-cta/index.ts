@@ -3,9 +3,12 @@
 // snapshot, inserts one row into public.cta_snapshots, and lets Postgres
 // fan out the change to all subscribed browsers via Realtime.
 //
-// Deploy: `supabase functions deploy fetch-cta`
-// Secrets: `supabase secrets set CTA_API_KEY=...`
+// Deploy: `supabase functions deploy fetch-cta --no-verify-jwt`
+// Secrets: `supabase secrets set CTA_API_KEY=... CRON_SECRET=...`
 // (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are auto-injected.)
+//
+// Auth: we disable JWT verification (the new sb_secret_/sb_publishable_ keys
+// are not JWTs) and gate on a shared CRON_SECRET sent via Authorization header.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 
@@ -20,7 +23,14 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
-Deno.serve(async () => {
+Deno.serve(async (req) => {
+  const cronSecret = Deno.env.get("CRON_SECRET");
+  if (!cronSecret) return json({ error: "CRON_SECRET not configured" }, 500);
+  const auth = req.headers.get("authorization");
+  if (auth !== `Bearer ${cronSecret}`) {
+    return json({ error: "Unauthorized" }, 401);
+  }
+
   const apiKey = Deno.env.get("CTA_API_KEY");
   if (!apiKey) return json({ error: "CTA_API_KEY not configured" }, 500);
 

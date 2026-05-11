@@ -4,10 +4,11 @@
 --
 -- BEFORE applying this migration:
 --   1. Enable extensions in the Supabase dashboard (Database → Extensions):
---        pg_cron, pg_net, supabase_vault
---   2. Deploy the Edge Function: `supabase functions deploy fetch-cta`
---   3. Set CTA_API_KEY secret:    `supabase secrets set CTA_API_KEY=<your_key>`
---   4. Store the function URL and a service-role bearer token in Vault by
+--        pg_cron, pg_net
+--      (Vault is built into every project and does not need to be enabled.)
+--   2. Deploy the function:    `supabase functions deploy fetch-cta --no-verify-jwt`
+--   3. Set function secrets:   `supabase secrets set CTA_API_KEY=... CRON_SECRET=...`
+--   4. Store the function URL and the CRON_SECRET bearer token in Vault by
 --      running this once in the SQL editor (replace placeholders):
 --
 --        select vault.create_secret(
@@ -15,7 +16,7 @@
 --          'fetch_cta_url'
 --        );
 --        select vault.create_secret(
---          '<service-role-key>',
+--          '<CRON_SECRET value>',
 --          'fetch_cta_token'
 --        );
 --
