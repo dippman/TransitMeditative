@@ -1,0 +1,36 @@
+import type { Metadata, Viewport } from "next";
+import { JetBrains_Mono } from "next/font/google";
+import "./globals.css";
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  title: "Transit Pulse",
+  description:
+    "A meditative, real-time visualization of Chicago's CTA rail system.",
+};
+
+// Disable browser pinch-zoom and double-tap-zoom so our in-canvas pan/zoom
+// gestures aren't intercepted. The visualization provides its own zoom UI.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  maximumScale: 1,
+  userScalable: false,
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="en" className={jetbrainsMono.variable}>
+      <body>{children}</body>
+    </html>
+  );
+}

@@ -1,0 +1,101 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #07080c;
+  --foreground: #e6e8ee;
+  --muted: #6b7280;
+}
+
+html,
+body {
+  height: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Meditative breathing — slow opacity oscillation on glow/main/station layers.
+   CSS-driven so it doesn't trigger React re-renders. */
+@keyframes tp-breathe-glow {
+  0%, 100% { opacity: 0.18; }
+  50%      { opacity: 0.30; }
+}
+@keyframes tp-breathe-main {
+  0%, 100% { opacity: 0.72; }
+  50%      { opacity: 0.88; }
+}
+@keyframes tp-breathe-station-ring {
+  0%, 100% { opacity: 0.40; }
+  50%      { opacity: 0.58; }
+}
+@keyframes tp-breathe-loop {
+  0%, 100% { opacity: 0.10; }
+  50%      { opacity: 0.18; }
+}
+@keyframes tp-train-pulse {
+  0%, 100% { transform: scale(0.94); }
+  50%      { transform: scale(1.06); }
+}
+
+.tp-breathe-glow         { animation: tp-breathe-glow         11s ease-in-out infinite; }
+.tp-breathe-main         { animation: tp-breathe-main         11s ease-in-out infinite; }
+.tp-breathe-station-ring { animation: tp-breathe-station-ring 11s ease-in-out infinite; }
+.tp-breathe-loop         { animation: tp-breathe-loop         11s ease-in-out infinite; }
+.tp-train-pulse          { animation: tp-train-pulse           2.6s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  .tp-breathe-glow,
+  .tp-breathe-main,
+  .tp-breathe-station-ring,
+  .tp-breathe-loop,
+  .tp-train-pulse {
+    animation: none;
+  }
+}
+
+/* Line group hover states. data-tp-state on the LinePath <g>:
+   - "hovered"  -> override breathing with brighter fixed opacity
+   - "dimmed"   -> attenuate the whole group, freeze animation
+   No attribute = normal breathing. */
+g[data-tp-state="hovered"] .tp-breathe-glow {
+  animation: none;
+  opacity: 0.55;
+  transition: opacity 0.4s ease;
+}
+g[data-tp-state="hovered"] .tp-breathe-main {
+  animation: none;
+  opacity: 1;
+  transition: opacity 0.4s ease;
+}
+g[data-tp-state="hovered"] .tp-breathe-station-ring {
+  animation: none;
+  opacity: 0.85;
+  transition: opacity 0.4s ease;
+}
+
+g[data-tp-state="dimmed"] {
+  opacity: 0.14;
+  transition: opacity 0.5s ease;
+}
+g[data-tp-state="dimmed"] * {
+  animation: none !important;
+}
+
+/* Station labels — small line-colored text revealed on line hover. */
+.tp-station-label {
+  font-family: var(--font-jetbrains-mono), ui-monospace, monospace;
+  font-size: 6.5px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+g[data-tp-state="hovered"] .tp-station-label {
+  opacity: 0.85;
+}
