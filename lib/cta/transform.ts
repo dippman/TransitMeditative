@@ -76,8 +76,14 @@ const LINE_BY_LOWER_ID: Map<string, Line> = new Map(
 
 let warnedNoRoutes = false;
 
+// `referenceNow` lets callers rebase CTA's prdt/arrT timestamps onto a
+// clock other than the wall clock. Live mode passes `Date.now()` (the
+// default); playback mode passes the current playback time, so the
+// observations' arrival predictions stay in the right reference frame
+// for the interpolation engine to use as `now`.
 export function transformCtaResponse(
   response: RawCtaPositionsResponse,
+  referenceNow: number = Date.now(),
 ): Record<string, TrainObservation[]> {
   const result: Record<string, TrainObservation[]> = {};
   for (const line of LINES) result[line.id] = [];
@@ -89,9 +95,9 @@ export function transformCtaResponse(
     return result;
   }
 
-  // Compute the server-to-client clock offset once per response.
+  // Compute the server-to-reference clock offset once per response.
   const tmstNaive = parseNaive(response.ctatt.tmst);
-  const clockOffset = tmstNaive !== null ? Date.now() - tmstNaive : 0;
+  const clockOffset = tmstNaive !== null ? referenceNow - tmstNaive : 0;
   const rebase = (naive: number | null): number | null =>
     naive === null ? null : naive + clockOffset;
 

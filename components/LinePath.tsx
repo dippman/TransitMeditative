@@ -24,6 +24,10 @@ interface LinePathProps {
   // station — the audio layer is expected to throttle so this can fire
   // freely. Pass `null`/undefined to disable.
   onStationCrossing?: (lineId: string) => void;
+  // Render clock. Live mode returns Date.now(); playback mode returns
+  // the playback-clock time. Default to Date.now() so callers that don't
+  // care about playback keep working.
+  getNow?: () => number;
 }
 
 // Stable per-train pulse delay so animations don't reset every poll. Hash
@@ -83,6 +87,7 @@ export function LinePath({
   isDimmed,
   onHoverChange,
   onStationCrossing,
+  getNow,
 }: LinePathProps) {
   const pathRef = useRef<SVGPathElement | null>(null);
   // Active TrainState per run number. Survives across renders so the
@@ -98,6 +103,11 @@ export function LinePath({
   // recreated when the parent passes a new function identity.
   const crossingCbRef = useRef<typeof onStationCrossing>(undefined);
   crossingCbRef.current = onStationCrossing;
+  // Same trick for the render clock — playback mode swaps Date.now() for
+  // a playback-time getter, and we don't want to tear down the RAF loop
+  // every time the parent re-renders.
+  const getNowRef = useRef<typeof getNow>(undefined);
+  getNowRef.current = getNow;
 
   const pathD = useMemo(
     () => catmullRomToSvgPath(line.controlPoints),
@@ -129,7 +139,7 @@ export function LinePath({
   // t-value here, where the lookup lives.
   useEffect(() => {
     if (!isActive) return;
-    const now = Date.now();
+    const now = getNowRef.current ? getNowRef.current() : Date.now();
     const states = statesRef.current;
     const lookup = stationTLookupRef.current;
     const seen = new Set<string>();
@@ -169,7 +179,7 @@ export function LinePath({
     let rafId = 0;
 
     const tick = () => {
-      const now = Date.now();
+      const now = getNowRef.current ? getNowRef.current() : Date.now();
       const stationTs = stationTLookupRef.current;
       const onCrossing = crossingCbRef.current;
       let firedThisFrame = false;

@@ -213,10 +213,13 @@ export const LINES: Line[] = [
         s("brn-wellington", "Wellington", 405, 405, "41210"),
         s("brn-diversey", "Diversey", 412, 420, "40530"),
         s("brn-fullerton", "Fullerton", 418, 432, "41220"),
-        s("brn-armitage", "Armitage", 430, 450, "40660"),
-        s("brn-sedgwick", "Sedgwick", 442, 468, "40800"),
-        s("brn-chicago", "Chicago", 452, 482, "40710"),
-        s("brn-mart", "Merchandise Mart", 458, 500, "40460"),
+        // Last four stations sit on the NW approach to the Loop, OUTSIDE
+        // the rectangle. Previously these were placed inside the Loop and
+        // the path had to switch back NW to reach the entry corner.
+        s("brn-armitage", "Armitage", 419, 437, "40660"),
+        s("brn-sedgwick", "Sedgwick", 421, 441, "40800"),
+        s("brn-chicago", "Chicago", 424, 445, "40710"),
+        s("brn-mart", "Merchandise Mart", 427, 448, "40460"),
       ],
     },
     LOOP_CW_FROM_NW,
@@ -230,17 +233,20 @@ export const LINES: Line[] = [
       glow: "#00dd55",
       baseFrequency: 440.00, // A4
       stations: [
+        // West branch runs Lake St — geographically east-west. Gentle SE
+        // slope so the line arrives just NW of the NW corner instead of
+        // diving inside the Loop and switching back upward.
         s("g-harlem-lake", "Harlem/Lake", 75, 405, "40020"),
-        s("g-oak-park", "Oak Park", 125, 420, "41350"),
-        s("g-ridgeland", "Ridgeland", 160, 430, "40610"),
-        s("g-austin", "Austin", 195, 440, "41260"),
-        s("g-central-lake", "Central", 230, 450, "40280"),
-        s("g-laramie", "Laramie", 260, 458, "40700"),
-        s("g-cicero", "Cicero", 295, 465, "40480"),
-        s("g-pulaski", "Pulaski", 335, 472, "40030"),
-        s("g-conservatory", "Conservatory", 365, 478, "41670"),
-        s("g-kedzie", "Kedzie", 390, 483, "41070"),
-        s("g-california", "California", 415, 488, "41360"),
+        s("g-oak-park", "Oak Park", 115, 412, "41350"),
+        s("g-ridgeland", "Ridgeland", 150, 418, "40610"),
+        s("g-austin", "Austin", 185, 425, "41260"),
+        s("g-central-lake", "Central", 220, 430, "40280"),
+        s("g-laramie", "Laramie", 255, 435, "40700"),
+        s("g-cicero", "Cicero", 290, 440, "40480"),
+        s("g-pulaski", "Pulaski", 325, 443, "40030"),
+        s("g-conservatory", "Conservatory", 360, 446, "41670"),
+        s("g-kedzie", "Kedzie", 390, 448, "41070"),
+        s("g-california", "California", 420, 449, "41360"),
         // South side of the line picks up at Roosevelt, south of the Loop.
         s("g-roosevelt", "Roosevelt", 525, 605, "41400"),
         s("g-cermak", "Cermak-McCormick", 540, 650, "41690"),
@@ -320,7 +326,10 @@ export const LINES: Line[] = [
         s("p-howard", "Howard", 268, 142, "40900"),
         s("p-belmont", "Belmont (express)", 395, 370, "41320"),
         s("p-fullerton", "Fullerton (express)", 415, 415, "41220"),
-        s("p-mart", "Merchandise Mart", 460, 495, "40460"),
+        // Co-located with brn-mart on the NW approach to the Loop (same
+        // physical station). Was inside the Loop rectangle, which forced
+        // the path to switch back to reach the NW circulation entry.
+        s("p-mart", "Merchandise Mart", 427, 448, "40460"),
       ],
     },
     LOOP_CCW_FROM_NW,

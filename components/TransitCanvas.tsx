@@ -5,12 +5,14 @@ import { LinePath } from "@/components/LinePath";
 import { ZoomControls } from "@/components/ZoomControls";
 import { LineControls } from "@/components/LineControls";
 import { SoundControls } from "@/components/SoundControls";
+import { PlaybackControls } from "@/components/PlaybackControls";
 import { LINES } from "@/lib/lines/paths";
 import { LOOP } from "@/lib/lines/loop";
 import { THEMES_BY_ID, type ThemeId } from "@/lib/audio/themes";
 import { usePanZoom, type ViewBox } from "@/hooks/usePanZoom";
 import { useTrainPositions } from "@/hooks/useTrainPositions";
 import { useAudio } from "@/hooks/useAudio";
+import { usePlayback } from "@/hooks/usePlayback";
 
 // Bounding box of the schematic content (derived once from paths.ts).
 // Used to center the initial viewBox no matter the screen aspect.
@@ -139,7 +141,16 @@ export function TransitCanvas() {
     [handleUserGesture],
   );
 
-  const { observations } = useTrainPositions();
+  const playback = usePlayback();
+  const {
+    observations,
+    earliestSnapshotMs,
+    latestSnapshotMs,
+    playbackAvailable,
+  } = useTrainPositions({
+    playbackMode: playback.mode,
+    getNow: playback.getNow,
+  });
 
   return (
     <div ref={containerRef} className="relative w-full h-full select-none">
@@ -209,6 +220,7 @@ export function TransitCanvas() {
             isDimmed={hoveredLine !== null && hoveredLine !== line.id}
             onHoverChange={setHoveredLine}
             onStationCrossing={trigger}
+            getNow={playback.getNow}
           />
         ))}
       </svg>
@@ -231,6 +243,20 @@ export function TransitCanvas() {
         onToggle={toggleLine}
         onHoverChange={setHoveredLine}
       />
+      {playbackAvailable && (
+        <PlaybackControls
+          mode={playback.mode}
+          speed={playback.speed}
+          paused={playback.paused}
+          displayTimeMs={playback.displayTimeMs}
+          earliestSnapshotMs={earliestSnapshotMs}
+          latestSnapshotMs={latestSnapshotMs}
+          onSeek={playback.seek}
+          onSetSpeed={playback.setSpeed}
+          onSetPaused={playback.setPaused}
+          onGoLive={playback.goLive}
+        />
+      )}
       <ZoomControls onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={reset} />
     </div>
   );
