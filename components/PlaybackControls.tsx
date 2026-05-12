@@ -111,8 +111,14 @@ export function PlaybackControls({
 
   return (
     <div
-      className="absolute bottom-4 right-4 z-10 flex flex-col items-stretch gap-2"
-      style={{ width: 360 }}
+      className="absolute left-1/2 -translate-x-1/2 z-10 flex flex-col items-stretch gap-2"
+      style={{
+        // Sit just above LineControls (40px button + 16px gap) and clear
+        // the iOS toolbar / home indicator with the safe-area inset.
+        bottom: "calc(4.5rem + env(safe-area-inset-bottom))",
+        // Cap at 360px on desktop; on mobile shrink to fit the viewport.
+        width: "min(360px, calc(100vw - 2rem))",
+      }}
       onPointerDown={(e) => e.stopPropagation()}
     >
       {/* Top row: time label + LIVE badge */}

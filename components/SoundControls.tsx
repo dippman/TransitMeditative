@@ -44,11 +44,12 @@ export function SoundControls({
     <div className="absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 z-10">
       {/* Theme pills + mute */}
       <div
-        className="flex items-center gap-1 px-2 py-1 rounded-full"
+        className="flex flex-wrap items-center justify-center gap-1 px-2 py-1 rounded-2xl"
         style={{
           background: "rgba(8, 10, 16, 0.7)",
           border: "1px solid rgba(255,255,255,0.08)",
           backdropFilter: "blur(8px)",
+          maxWidth: "calc(100vw - 1rem)",
         }}
         onPointerDown={(e) => e.stopPropagation()}
       >
@@ -96,13 +97,15 @@ export function SoundControls({
         </button>
       </div>
 
-      {/* Per-line voice pickers */}
+      {/* Per-line voice pickers. Wraps onto multiple rows on narrow
+          screens so the 8 buttons don't overflow the viewport. */}
       <div
-        className="flex items-center gap-1 px-2 py-1 rounded-full"
+        className="flex flex-wrap items-center justify-center gap-1 px-2 py-1 rounded-2xl"
         style={{
           background: "rgba(8, 10, 16, 0.5)",
           border: "1px solid rgba(255,255,255,0.06)",
           backdropFilter: "blur(8px)",
+          maxWidth: "calc(100vw - 1rem)",
         }}
         onPointerDown={(e) => e.stopPropagation()}
       >

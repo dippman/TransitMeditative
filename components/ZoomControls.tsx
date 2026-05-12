@@ -8,7 +8,7 @@ interface ZoomControlsProps {
 
 export function ZoomControls({ onZoomIn, onZoomOut, onReset }: ZoomControlsProps) {
   return (
-    <div className="absolute bottom-4 right-4 flex flex-col gap-2 z-10">
+    <div className="absolute top-4 right-4 flex flex-col gap-2 z-10">
       <ControlButton label="Zoom in" onClick={onZoomIn}>
         <PlusGlyph />
       </ControlButton>

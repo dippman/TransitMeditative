@@ -17,11 +17,14 @@ export const metadata: Metadata = {
 
 // Disable browser pinch-zoom and double-tap-zoom so our in-canvas pan/zoom
 // gestures aren't intercepted. The visualization provides its own zoom UI.
+// `viewportFit: cover` lets us read env(safe-area-inset-bottom) so bottom
+// controls clear the iOS toolbar / home-indicator area.
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  viewportFit: "cover",
 };
 
 export default function RootLayout({

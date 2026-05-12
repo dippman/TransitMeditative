@@ -18,7 +18,10 @@ export function LineControls({
   onHoverChange,
 }: LineControlsProps) {
   return (
-    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 flex gap-1.5 z-10">
+    <div
+      className="absolute left-1/2 -translate-x-1/2 flex gap-1.5 z-10"
+      style={{ bottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+    >
       {lines.map((line) => {
         const isActive = activeLines[line.id];
         const isHighlighted = hoveredLine === line.id;
