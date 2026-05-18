@@ -40,20 +40,24 @@ function pulseDelayFor(rn: string): number {
   return (Math.abs(hash) % 260) / 100; // 0.00 .. 2.59 s
 }
 
-// Sample the rendered path at PATH_SAMPLES evenly-spaced t values and find,
-// for each station, the t at which the path is closest to that station's
-// schematic point. Returns a Map keyed by CTA mapid so the waypoint
-// interpolator can resolve `nextStaId` directly to a t value on the rendered
-// curve — not on the index-based control-point grid.
+// Pre-sampled rendered path. We sample once on mount via `getPointAtLength`
+// (which is slow on mobile) and from then on the RAF loop reads from these
+// `Float32Array`s with array indexing + linear interpolation. That trades
+// one O(n) build for O(1) per-train per-frame lookups, eliminating what
+// used to be the dominant per-frame cost on mobile.
+interface PathSamples {
+  xs: Float32Array;
+  ys: Float32Array;
+}
+
 const PATH_SAMPLES = 600;
-function sampleStationTs(
+
+function samplePath(
   pathEl: SVGPathElement,
   stations: ReadonlyArray<Station>,
-): Map<string, number> {
+): { samples: PathSamples; stationT: Map<string, number> } | null {
   const total = pathEl.getTotalLength();
-  if (total === 0) return new Map();
-  const result = new Map<string, number>();
-  // Pre-compute the sampled points once per line.
+  if (total === 0) return null;
   const xs = new Float32Array(PATH_SAMPLES + 1);
   const ys = new Float32Array(PATH_SAMPLES + 1);
   for (let i = 0; i <= PATH_SAMPLES; i++) {
@@ -61,6 +65,7 @@ function sampleStationTs(
     xs[i] = p.x;
     ys[i] = p.y;
   }
+  const stationT = new Map<string, number>();
   for (const st of stations) {
     const [sx, sy] = st.point;
     let bestDist = Infinity;
@@ -74,9 +79,9 @@ function sampleStationTs(
         bestIdx = i;
       }
     }
-    result.set(st.ctaMapId, bestIdx / PATH_SAMPLES);
+    stationT.set(st.ctaMapId, bestIdx / PATH_SAMPLES);
   }
-  return result;
+  return { samples: { xs, ys }, stationT };
 }
 
 export function LinePath({
@@ -95,10 +100,11 @@ export function LinePath({
   // trigger React re-renders.
   const statesRef = useRef<Map<string, TrainState>>(new Map());
   const trainGroupRefs = useRef<Map<string, SVGGElement>>(new Map());
-  // CTA mapid -> rendered-path t, populated when the path mounts. Empty
-  // until the path element is available; observations that arrive before
-  // that fall back to fallbackT-driven motion.
+  // CTA mapid -> rendered-path t, populated when the path mounts.
   const stationTLookupRef = useRef<Map<string, number>>(new Map());
+  // Pre-sampled (x, y) along the rendered curve. The RAF loop reads from
+  // these instead of calling getPointAtLength every frame.
+  const pathSamplesRef = useRef<PathSamples | null>(null);
   // Latest crossing callback, read each frame so the RAF closure isn't
   // recreated when the parent passes a new function identity.
   const crossingCbRef = useRef<typeof onStationCrossing>(undefined);
@@ -114,20 +120,21 @@ export function LinePath({
     [line.controlPoints],
   );
 
-  // Build the station-t lookup once the path is in the DOM. Re-run if the
-  // line definition changes (it doesn't in practice, but cheap to be safe).
+  // Build samples + station-t lookup once the path is in the DOM. Defer
+  // by one frame if getTotalLength reports 0 (pre-layout).
   useEffect(() => {
     if (!isActive) return;
     const pathEl = pathRef.current;
     if (!pathEl) return;
-    // getTotalLength returns 0 before the path is laid out on the first
-    // tick after mount — defer once if so.
     const build = () => {
-      const sampled = sampleStationTs(pathEl, line.stations);
-      if (sampled.size > 0) stationTLookupRef.current = sampled;
+      const result = samplePath(pathEl, line.stations);
+      if (result) {
+        pathSamplesRef.current = result.samples;
+        stationTLookupRef.current = result.stationT;
+      }
     };
     build();
-    if (stationTLookupRef.current.size === 0) {
+    if (!pathSamplesRef.current) {
       const raf = requestAnimationFrame(build);
       return () => cancelAnimationFrame(raf);
     }
@@ -163,56 +170,74 @@ export function LinePath({
 
   // RAF loop: per frame, recompute each train's position from the current
   // segment's anchor/target and mutate the group's transform directly.
-  // No React updates, no per-frame accumulation.
+  // No React updates, no per-frame accumulation, no per-train allocation.
   useEffect(() => {
     if (!isActive) return;
-    const pathEl = pathRef.current;
-    if (!pathEl) return;
-
-    let totalLength = pathEl.getTotalLength();
-    if (totalLength === 0) {
-      requestAnimationFrame(() => {
-        totalLength = pathEl.getTotalLength();
-      });
-    }
-
     let rafId = 0;
 
     const tick = () => {
+      const samples = pathSamplesRef.current;
       const now = getNowRef.current ? getNowRef.current() : Date.now();
-      const stationTs = stationTLookupRef.current;
       const onCrossing = crossingCbRef.current;
       let firedThisFrame = false;
-      for (const state of statesRef.current.values()) {
-        advanceTrainState(state, now);
-        // Station-crossing detection. A station t lying strictly between
-        // prevRenderedT and currentT was crossed this frame. We fire at
-        // most one crossing event per line per frame (the audio layer
-        // throttles further); breaking after the first hit per line is
-        // a free correctness optimization, not a behavioral one.
-        if (onCrossing && !firedThisFrame && state.prevRenderedT !== state.currentT) {
-          const lo = Math.min(state.prevRenderedT, state.currentT);
-          const hi = Math.max(state.prevRenderedT, state.currentT);
-          for (const t of stationTs.values()) {
-            if (t > lo && t <= hi) {
-              onCrossing(line.id);
-              firedThisFrame = true;
-              break;
+      const stationTs = stationTLookupRef.current;
+
+      // If samples aren't ready yet (first frame after mount), just
+      // schedule the next frame — the path-sample effect will populate
+      // them shortly.
+      if (samples) {
+        const xs = samples.xs;
+        const ys = samples.ys;
+        const max = xs.length - 1;
+
+        for (const state of statesRef.current.values()) {
+          advanceTrainState(state, now);
+
+          if (
+            onCrossing &&
+            !firedThisFrame &&
+            state.prevRenderedT !== state.currentT
+          ) {
+            const lo =
+              state.prevRenderedT < state.currentT
+                ? state.prevRenderedT
+                : state.currentT;
+            const hi =
+              state.prevRenderedT < state.currentT
+                ? state.currentT
+                : state.prevRenderedT;
+            for (const t of stationTs.values()) {
+              if (t > lo && t <= hi) {
+                onCrossing(line.id);
+                firedThisFrame = true;
+                break;
+              }
             }
           }
-        }
-        const point = pathEl.getPointAtLength(state.currentT * totalLength);
-        const group = trainGroupRefs.current.get(state.rn);
-        if (group) {
-          group.setAttribute("transform", `translate(${point.x},${point.y})`);
+
+          // Cached-sample lookup + linear interp. Hot path; no allocations.
+          let t = state.currentT;
+          if (t < 0) t = 0;
+          else if (t > 1) t = 1;
+          const f = t * max;
+          const idx = f >= max ? max - 1 : f < 0 ? 0 : f | 0;
+          const frac = f - idx;
+          const x = xs[idx] + (xs[idx + 1] - xs[idx]) * frac;
+          const y = ys[idx] + (ys[idx + 1] - ys[idx]) * frac;
+
+          const group = trainGroupRefs.current.get(state.rn);
+          if (group) {
+            group.setAttribute("transform", `translate(${x},${y})`);
+          }
         }
       }
+
       rafId = requestAnimationFrame(tick);
     };
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [pathD, isActive]);
+  }, [pathD, isActive, line.id]);
 
   if (!isActive) return null;
 
@@ -225,17 +250,30 @@ export function LinePath({
       onMouseEnter={() => onHoverChange(line.id)}
       onMouseLeave={() => onHoverChange(null)}
     >
-      <path
-        d={pathD}
-        stroke={line.glow}
-        strokeWidth={4}
-        fill="none"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        filter="url(#line-glow)"
-        pointerEvents="none"
-        className="tp-breathe-glow"
-      />
+      {/* Glow halo. Two stacked semi-transparent strokes give a soft
+          falloff without an feGaussianBlur filter — the filtered version
+          was the main mobile-rasterization cost. The group's opacity is
+          modulated by the existing tp-breathe-glow animation. */}
+      <g className="tp-breathe-glow" pointerEvents="none">
+        <path
+          d={pathD}
+          stroke={line.glow}
+          strokeWidth={10}
+          strokeOpacity={0.18}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d={pathD}
+          stroke={line.glow}
+          strokeWidth={5}
+          strokeOpacity={0.45}
+          fill="none"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </g>
       <path
         ref={pathRef}
         d={pathD}

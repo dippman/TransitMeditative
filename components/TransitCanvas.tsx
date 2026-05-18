@@ -152,6 +152,10 @@ export function TransitCanvas() {
     getNow: playback.getNow,
   });
 
+  // Hide-UI toggle. Fades the overlay controls out; the eye button itself
+  // stays visible so the user can bring them back.
+  const [uiHidden, setUiHidden] = useState(false);
+
   return (
     <div ref={containerRef} className="relative w-full h-full select-none">
       <svg
@@ -179,12 +183,10 @@ export function TransitCanvas() {
             <stop offset="55%" stopColor="#06080e" />
             <stop offset="100%" stopColor="#020308" />
           </radialGradient>
-          <filter id="line-glow" x="-20%" y="-20%" width="140%" height="140%">
-            <feGaussianBlur stdDeviation="3.5" />
-          </filter>
-          <filter id="train-glow" x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="2.5" />
-          </filter>
+          {/* Glow effects now use stacked semi-transparent strokes / circles
+              instead of feGaussianBlur — mobile GPUs rasterize SVG filters
+              poorly, and the stacked approach is visually indistinguishable
+              at the widths we use. */}
         </defs>
 
         {/* Oversized background so panning/zooming never reveals raw page bg. */}
@@ -225,39 +227,92 @@ export function TransitCanvas() {
         ))}
       </svg>
 
-      <SoundControls
-        lines={LINES}
-        theme={theme}
-        onThemeChange={handleThemeChange}
-        lineVoices={lineVoices}
-        onLineVoiceChange={handleLineVoiceChange}
-        muted={muted}
-        onMuteChange={setMuted}
-        onPreview={preview}
-        onUserGesture={handleUserGesture}
-      />
-      <LineControls
-        lines={LINES}
-        activeLines={activeLines}
-        hoveredLine={hoveredLine}
-        onToggle={toggleLine}
-        onHoverChange={setHoveredLine}
-      />
-      {playbackAvailable && (
-        <PlaybackControls
-          mode={playback.mode}
-          speed={playback.speed}
-          paused={playback.paused}
-          displayTimeMs={playback.displayTimeMs}
-          earliestSnapshotMs={earliestSnapshotMs}
-          latestSnapshotMs={latestSnapshotMs}
-          onSeek={playback.seek}
-          onSetSpeed={playback.setSpeed}
-          onSetPaused={playback.setPaused}
-          onGoLive={playback.goLive}
+      {/* Hideable overlay group. A static-positioned wrapper that fades on
+          uiHidden; children keep their own absolute positioning relative to
+          the canvas container. */}
+      <div
+        style={{
+          opacity: uiHidden ? 0 : 1,
+          pointerEvents: uiHidden ? "none" : "auto",
+          transition: "opacity 280ms ease",
+        }}
+        aria-hidden={uiHidden}
+      >
+        <SoundControls
+          lines={LINES}
+          theme={theme}
+          onThemeChange={handleThemeChange}
+          lineVoices={lineVoices}
+          onLineVoiceChange={handleLineVoiceChange}
+          muted={muted}
+          onMuteChange={setMuted}
+          onPreview={preview}
+          onUserGesture={handleUserGesture}
         />
-      )}
-      <ZoomControls onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={reset} />
+        <LineControls
+          lines={LINES}
+          activeLines={activeLines}
+          hoveredLine={hoveredLine}
+          onToggle={toggleLine}
+          onHoverChange={setHoveredLine}
+        />
+        {playbackAvailable && (
+          <PlaybackControls
+            mode={playback.mode}
+            speed={playback.speed}
+            paused={playback.paused}
+            displayTimeMs={playback.displayTimeMs}
+            earliestSnapshotMs={earliestSnapshotMs}
+            latestSnapshotMs={latestSnapshotMs}
+            onSeek={playback.seek}
+            onSetSpeed={playback.setSpeed}
+            onSetPaused={playback.setPaused}
+            onGoLive={playback.goLive}
+          />
+        )}
+        <ZoomControls onZoomIn={zoomIn} onZoomOut={zoomOut} onReset={reset} />
+      </div>
+
+      {/* Always-visible UI toggle. Stays outside the fading group. */}
+      <button
+        type="button"
+        aria-label={uiHidden ? "Show interface" : "Hide interface"}
+        aria-pressed={uiHidden}
+        title={uiHidden ? "Show interface" : "Hide interface"}
+        onClick={() => setUiHidden((v) => !v)}
+        onPointerDown={(e) => e.stopPropagation()}
+        className="absolute top-4 left-4 z-20 w-10 h-10 flex items-center justify-center rounded-full border border-white/15 bg-black/45 backdrop-blur-sm text-white/70 hover:border-white/60 hover:text-white/95 active:bg-white/10 transition-colors"
+      >
+        {uiHidden ? (
+          <svg
+            viewBox="0 0 24 24"
+            className="w-5 h-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" />
+            <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" />
+            <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" />
+            <line x1="2" y1="2" x2="22" y2="22" />
+          </svg>
+        ) : (
+          <svg
+            viewBox="0 0 24 24"
+            className="w-5 h-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.6}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" />
+            <circle cx="12" cy="12" r="3" />
+          </svg>
+        )}
+      </button>
     </div>
   );
 }
